@@ -1,0 +1,56 @@
+name: LT500 RC9 - Zapret Manager 5.105 and Steer 2.4.6
+on:
+  push:
+    branches: [v2.0-zapret-rc9]
+    paths:
+      - '.github/workflows/build-lt500-rc9.yml'
+      - 'scripts/lt500/**'
+      - 'docs/LT500v2-RC9-INSTALL-RU.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lt500-rc9
+  cancel-in-progress: false
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools qemu-user-static busybox-static gcc
+          npm install --prefix /tmp/lt500-rc9-js --ignore-scripts --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 postcss@8.5.6 postcss-selector-parser@7.1.0 jsdom@26.1.0
+          mkdir -p tmp/rc9
+          git clone https://github.com/openwrt/fwtool.git tmp/rc9/fwtool-source
+          git -C tmp/rc9/fwtool-source checkout 8f7fe925ca205c8e8e2d0d1b16218c1e148d5173
+          gcc -O2 -o tmp/rc9/fwtool tmp/rc9/fwtool-source/fwtool.c
+          gcc -O2 -o tmp/rc9/padjffs2 tools/padjffs2/src/padjffs2.c
+      - name: Build and verify firmware
+        run: sudo -E env PATH="$PATH" NODE_PATH=/tmp/lt500-rc9-js/node_modules LT500_TEST_SHELL='busybox sh' python3 scripts/lt500/repack-rc9.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cudy-lt500v2-openwrt-23.05.5-rc9
+          path: tmp/rc9/release/*
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cudy-lt500v2-openwrt-23.05.5-rc9
+          path: tmp/rc9/release
+      - name: Publish RC9 after verifying asset hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/lt500/publish-rc9.py
