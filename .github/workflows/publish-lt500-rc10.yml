@@ -18,6 +18,7 @@ jobs:
         run: |
           gh api repos/MusMat17/openwrt_lt500-v2/actions/artifacts/17766807660/zip > artifact.zip
           echo '7b91ee5fe20a62b0b76bded278c40134472b74ba7a373060bd6f1792df3b64cb  artifact.zip' | sha256sum -c -
+          mkdir -p tmp/rc10/release
           unzip -q artifact.zip -d tmp/rc10/release
           echo 'ab22da4e714c86d63bc2ccc87cfe05a212f1b655bbe01fa695f72aa77dc7ea88  tmp/rc10/release/Cudy-LT500v2-OpenWrt-23.05.5-v2.0-zapret-rc10-sysupgrade.bin' | sha256sum -c -
           sha256sum tmp/rc10/release/*.zip
